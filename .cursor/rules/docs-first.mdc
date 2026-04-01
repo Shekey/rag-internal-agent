@@ -1,0 +1,15 @@
+---
+description: Always use repository docs as first source of truth
+alwaysApply: true
+---
+
+# Docs First
+
+Before proposing or implementing changes, read relevant documentation in this order:
+
+1. `docs/architecture.md`
+2. `docs/conventions.md`
+3. `docs/api-patterns.md`
+4. `docs/governance.md`
+
+If code conflicts with docs, follow docs and propose a docs/code alignment update.

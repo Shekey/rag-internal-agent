@@ -1,0 +1,25 @@
+---
+description: Enforce validated API route construction for src/app/api routes
+globs: src/app/api/**/*.ts
+alwaysApply: false
+---
+
+# API Route Validation Rules
+
+- Build route handlers with `createValidatedRouteHandler` from `src/services/api/route-validation.ts`.
+- Define `auth` policy explicitly (`public` or `private`) in route config.
+- Validate `params`, `query`, and/or `body` with feature Zod schemas.
+- Keep route code thin: call feature actions for business logic.
+- Return consistent JSON envelope and appropriate status codes.
+
+## Example Pattern
+
+```ts
+export const POST = createValidatedRouteHandler(
+  { auth: 'private', body: CreateEntitySchema },
+  async ({ body }) => {
+    const entity = await createEntity(body)
+    return Response.json({ success: true, data: entity }, { status: 201 })
+  }
+)
+```

@@ -1,0 +1,52 @@
+---
+description: Form patterns for client components using react-hook-form and Zod
+globs: src/app/**/*.tsx,src/features/**/components/**/*.tsx
+alwaysApply: false
+---
+
+# Form Patterns
+
+## Schema Factories
+
+- Wrap `getXxxSchema(t)` calls in `useMemo` — schema factories accept a translation function and recreating them on every render is wasteful.
+
+```tsx
+const LoginSchema = useMemo(() => getLoginSchema((key) => tValidation(key)), [tValidation])
+```
+
+## FormErrorSummary
+
+- Pass only root-level errors to `<FormErrorSummary>`, not the entire `errors` object.
+- Field errors display inline; the summary banner is for server/root errors only.
+
+```tsx
+<FormErrorSummary
+  messages={errors.root?.message ? [errors.root.message] : []}
+  label={tValidation('pleaseFixErrors')}
+/>
+```
+
+## Complex Form Submission (Submit Hook Pattern)
+
+When a form submit involves: calling an async action, redirecting on success, mapping server validation errors back to fields, and clearing sensitive inputs on failure — extract all of that into a dedicated hook.
+
+Reference: `src/features/auth/hooks/use-auth-submit.ts`
+
+```tsx
+const { onSubmit, isRedirecting } = useAuthSubmit({
+  action: login,
+  setError,
+  setValue,
+  passwordFields: ['password'],
+  routeKey: 'LOGIN',
+})
+```
+
+The hook owns:
+- Calling the action
+- `?next=` redirect handling via `isAllowedRedirectPath`
+- `AuthValidationError` → per-field `setError` mapping
+- Generic error → `setError('root', ...)`
+- Clearing password fields on any error
+
+Pages stay thin: `handleSubmit(onSubmit)`, `isSubmitDisabled`, JSX only.

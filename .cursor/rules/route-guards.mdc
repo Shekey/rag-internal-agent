@@ -1,0 +1,47 @@
+---
+description: Multi-guard route protection system. All routes must declare guards in ROUTE_CONFIG; use evaluateGuards() to check access; never hardcode redirects for guard violations.
+alwaysApply: true
+---
+
+# Route Guards System
+
+## Core Principles
+
+- **Single source of truth**: `src/services/route-config/index.ts` defines all routes, guards, and redirect targets.
+- **Guard array**: Each route has `guards: GuardEntry[]` (not a single guard field). Guards are `{ type: 'auth' | 'membership', redirectTo: RouteKey }`.
+- **Evaluation**: Guards are checked left-to-right. The first failing guard redirects to its target.
+- **Enforcement**: Middleware evaluates guards server-side; client hook evaluates guards client-side as fallback.
+
+## Rules for Adding Routes
+
+1. **Always use ROUTE_CONFIG**: Every route must be declared in `ROUTE_CONFIG_DATA` in `src/services/route-config/index.ts`.
+2. **Guards array is required**: Even public routes have `guards: []` (empty array, not omitted).
+3. **Use getPath() for paths**: Never hardcode `/login`, `/todos`, etc. Use `getPath('LOGIN')`, `getPath('TODOS')`, etc.
+4. **Never hardcode guard redirects**: If a route is guarded, add it to the config with guard array. Don't add custom redirect logic in layouts or middleware.
+5. **Use evaluateGuards()**: Only function that checks guards. Don't check `user` and `hasMembership` separately.
+
+## Rules for Checking Access
+
+1. **In middleware**: Call `evaluateGuards(pathname, { isAuthenticated, hasMembership })` and redirect if it returns a path.
+2. **In client hooks**: Call `evaluateGuards(pathname, context)` and redirect if it returns a path.
+3. **In nav**: Use `guards.every()` to determine if route is visible. Never check `entry.guard` directly.
+
+## Rules for Validation
+
+- After changing route config: Run `pnpm tsc --noEmit` to verify `RouteKey` type matches defined routes.
+- Test guard evaluation: Visit protected routes unauthenticated and verify redirect matches config.
+
+## What Changed
+
+Old system: `guard: 'auth' | 'membership' | null` + separate `unauthenticatedRedirect` field.
+
+New system: `guards: GuardEntry[]` with per-guard `redirectTo`, supporting multiple ordered guards.
+
+**Removed functions** (never use these):
+- `getRouteGuard()`
+- `getUnauthenticatedRedirectPath()`
+- `loginRequiredRedirect` constant
+
+**New functions** (use these):
+- `evaluateGuards()` — evaluates guard array and returns redirect path or null
+- `isPublicPath()` — returns true if route has no guards

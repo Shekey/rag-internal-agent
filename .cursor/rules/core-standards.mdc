@@ -1,0 +1,22 @@
+---
+description: Core implementation standards for this repository
+alwaysApply: true
+---
+
+# Core Standards
+
+- Follow existing feature-first structure under `src/features/*`.
+- Keep app routes thin; move business logic to feature actions/domain.
+- Validate external input with Zod at boundaries.
+- Reuse existing shared helpers before creating new abstractions.
+- Keep response envelope consistent: `success`, `data`, `error`.
+- Prefer incremental, minimally scoped changes over broad refactors.
+- Read env vars from `@/env`, not directly from `process.env` in services. Add new required vars to `src/env.ts` with a startup-time validation error.
+
+## Required Updates
+
+When behavior or contracts change, update one or more:
+
+- `docs/*` for canonical documentation
+- `.cursor/rules/*` for enforceable constraints
+- `.cursor/skills/*` for repeatable implementation workflow

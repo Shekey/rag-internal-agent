@@ -1,0 +1,18 @@
+---
+description: Next.js App Router guidance for src/app files
+globs: src/app/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# Next.js App Router Rules
+
+- Keep route/page/layout modules focused on composition and orchestration.
+- Avoid embedding feature business logic directly in `src/app/*`.
+- Import actions/services from `src/features/*` for domain work.
+- Keep API route responses in the standard JSON envelope.
+- For API files under `src/app/api/*`, prefer validated route handlers from shared API utilities.
+
+## Route Hygiene
+
+- Use clear HTTP status codes (`200`, `201`, `400`, `401`, `404`, `500`).
+- Keep auth policy explicit when configuring route handlers.

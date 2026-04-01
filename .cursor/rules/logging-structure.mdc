@@ -1,0 +1,11 @@
+---
+description: Keep logging implementation in one service folder
+globs: src/**/*.ts
+alwaysApply: true
+---
+
+# Logging Structure Rules
+
+- Place all reusable logging code in `src/services/logging/*`.
+- Import logging utilities from `@/services/logging` or `@/services/logging/*`.
+- Do not create new top-level logging files directly under `src/services`.

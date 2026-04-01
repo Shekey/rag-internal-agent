@@ -1,0 +1,15 @@
+---
+description: Enforce structured server error logging
+globs: src/**/*.ts
+alwaysApply: true
+---
+
+# Structured Error Logging Rules
+
+- Keep all logging-related services and contracts in `src/services/logging/*`.
+- Use `logService` from `src/services/logging` for server-side logs.
+- Any caught server error must be logged before returning or rethrowing.
+- Prefer central logging in shared error handlers (`errorService`) instead of duplicating catch logging in each route.
+- Keep log entries structured with `source`, `message`, and optional `context`.
+- Do not use ad-hoc `console.error` in server code paths.
+- Never log sensitive values (passwords, tokens, secrets, or full auth headers).

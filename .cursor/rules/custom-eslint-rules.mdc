@@ -1,0 +1,208 @@
+---
+description: Custom ESLint rules for architecture and code quality enforcement
+globs: src/**/*.ts,src/**/*.tsx
+alwaysApply: true
+---
+
+# Custom ESLint Rules
+
+These rules prevent common architectural mistakes and enforce patterns documented in `docs/conventions.md`.
+
+## 1. custom/no-process-env-in-services ❌
+**Type:** Error
+**Files:** `src/services/**/*.ts`
+
+Enforce importing environment variables from `@/env` instead of accessing `process.env` directly in service files.
+
+### Why?
+Services are reusable, framework-agnostic code. Centralizing env var access ensures:
+- Single source of truth for configuration
+- Easy validation (all vars validated in `src/env.ts` at startup)
+- Serverless-safe (env read at call time, not module load)
+
+### ❌ Bad
+```ts
+// src/services/auth/token.ts
+const secret = process.env.JWT_SECRET
+```
+
+### ✅ Good
+```ts
+// src/services/auth/token.ts
+import env from '@/env'
+const secret = env.JWT_SECRET
+```
+
+**Note:** App routes (`src/app/**/*.ts`) can read `process.env` directly if needed.
+
+---
+
+## 2. custom/api-cookies-nextresponse ❌
+**Type:** Error
+**Files:** `src/app/api/**/*.ts`
+**Fixable:** Yes (`pnpm lint:fix`)
+
+Enforce `NextResponse.json()` instead of `Response.json()` in API routes.
+
+### Why?
+Only `NextResponse` has `.cookies` property for setting HTTP-Only cookies.
+`Response.json()` will silently fail to set cookies.
+
+### ❌ Bad
+```ts
+// src/app/api/auth/login/route.ts
+export const POST = async (req: Request) => {
+  const user = await loginAction(body)
+  return Response.json({ success: true, data: user }, { status: 200 })
+  // ❌ Cookies NOT set!
+}
+```
+
+### ✅ Good
+```ts
+// src/app/api/auth/login/route.ts
+import { NextResponse } from 'next/server'
+
+export const POST = async (req: Request) => {
+  const user = await loginAction(body)
+  return NextResponse.json({ success: true, data: user }, { status: 200 })
+  // ✅ Cookies can be set
+}
+```
+
+**Auto-fix:** `pnpm lint:fix` replaces `Response` with `NextResponse`.
+
+---
+
+## 3. custom/require-error-service-in-catch ⚠️
+**Type:** Warning
+**Files:** `src/app/api/**/*.ts`
+
+Warn if API route catch blocks don't call `errorService.handleApiError()`.
+
+### Why?
+Ensures every error is logged and handled consistently.
+Prevents silent failures or inconsistent error responses.
+
+### ❌ Bad
+```ts
+// src/app/api/todos/route.ts
+export const POST = async (req: Request) => {
+  try {
+    const todo = await createTodo(body)
+    return NextResponse.json({ success: true, data: todo }, { status: 201 })
+  } catch (error) {
+    // ❌ No logging, no consistent error handling
+    return NextResponse.json({ success: false, error: 'Failed' }, { status: 500 })
+  }
+}
+```
+
+### ✅ Good
+```ts
+// src/app/api/todos/route.ts
+import { errorService } from '@/services/error'
+
+export const POST = async (req: Request) => {
+  try {
+    const todo = await createTodo(body)
+    return NextResponse.json({ success: true, data: todo }, { status: 201 })
+  } catch (error) {
+    errorService.handleApiError(error, 500)
+    return NextResponse.json({ success: false, error: 'Failed' }, { status: 500 })
+  }
+}
+```
+
+---
+
+## 4. custom/route-guards-array ❌
+**Type:** Error
+**Files:** `src/services/route-config/**/*.ts`
+
+Enforce `guards: GuardEntry[]` array pattern instead of old single `guard` string.
+
+### Why?
+Multi-guard support allows different redirect paths per guard type.
+Example: Auth guard → LOGIN, Membership guard → HOME.
+
+### ❌ Bad (Old Pattern)
+```ts
+// src/services/route-config/index.ts
+const ROUTE_CONFIG = {
+  PREMIUM: {
+    path: '/premium',
+    guard: 'auth',  // ❌ Single string, no redirect target
+  },
+}
+```
+
+### ✅ Good (New Pattern)
+```ts
+// src/services/route-config/index.ts
+const ROUTE_CONFIG = {
+  PREMIUM: {
+    path: '/premium',
+    guards: [
+      { type: 'auth', redirectTo: 'LOGIN' },
+      { type: 'membership', redirectTo: 'HOME' },
+    ],
+  },
+}
+```
+
+See `.cursor/rules/route-guards.mdc` for full guard system documentation.
+
+---
+
+## Usage
+
+### Run lint check
+```bash
+pnpm lint
+```
+
+### Auto-fix violations
+Only the `custom/api-cookies-nextresponse` rule is auto-fixable:
+```bash
+pnpm lint:fix
+```
+
+### Disable a rule temporarily
+Add ESLint disable comment:
+```ts
+// eslint-disable-next-line custom/api-cookies-nextresponse
+return Response.json(...)
+```
+
+### Adjust severity
+Edit `eslint.config.mjs`:
+```js
+{
+  files: ['src/**/*.ts', 'src/**/*.tsx'],
+  rules: {
+    'custom/no-process-env-in-services': 'error',  // or 'warn' or 'off'
+    'custom/require-error-service-in-catch': 'warn',
+    'custom/api-cookies-nextresponse': 'error',
+    'custom/route-guards-array': 'error',
+  },
+}
+```
+
+---
+
+## Implementation Details
+
+- **Location:** `eslint.custom-rules.mjs` (rule definitions)
+- **Integration:** Imported in `eslint.config.mjs` (ESLint flat config)
+- **Type:** JavaScript-based rules (not TypeScript, for simpler deployment)
+- **Files:** Checks `filename` and `context` to target rules to specific directories
+
+---
+
+## Future Rules (Planned)
+
+- `custom/auth-hooks-use-fetch` — Auth hooks must use `fetch()`, not server actions
+- `custom/enforce-feature-structure` — Files in correct subdirectories (actions, domain, hooks, components)
+- `custom/require-form-zod-resolver` — Forms must use `zodResolver` from `@hookform/resolvers`
+- `custom/prefer-path-aliases` — Warn on relative imports from `src/*`
